@@ -1,4 +1,4 @@
-import { S3Client,PutObjectCommand,GetObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client,PutObjectCommand,GetObjectCommand,DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { randomUUID } from 'crypto';
 const client=new S3Client({region:process.env.S3_REGION||'ap-south-1',...(process.env.S3_ENDPOINT?{endpoint:process.env.S3_ENDPOINT,forcePathStyle:true}:{}),...(process.env.S3_ACCESS_KEY_ID?{credentials:{accessKeyId:process.env.S3_ACCESS_KEY_ID,secretAccessKey:process.env.S3_SECRET_ACCESS_KEY||''}}:{})});
 const bucket=()=>{if(!process.env.S3_BUCKET)throw new Error('S3_BUCKET not configured');return process.env.S3_BUCKET;};
@@ -24,4 +24,8 @@ export async function getObject(key:string){
  const result=await client.send(new GetObjectCommand({Bucket:bucket(),Key:key}));
  const bytes=Buffer.from(await result.Body!.transformToByteArray());
  return {bytes,contentType:result.ContentType||'application/octet-stream'};
+}
+export async function deleteObject(key:string){
+ if(!key)return;
+ await client.send(new DeleteObjectCommand({Bucket:bucket(),Key:key}));
 }

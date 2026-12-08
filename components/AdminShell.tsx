@@ -75,31 +75,30 @@ export default function AdminShell({ children }: { children: (admin: Admin) => R
     router.refresh();
   }
 
-  const navLinkStyle = (href: string) =>
-    pathname === href ? { background: '#143649', color: 'white', fontWeight: 700 } : undefined;
+  const navClass = (href: string) => (pathname === href ? 'is-active' : undefined);
 
   const renderLinks = (onNavigate?: () => void) => (
     <>
       <div className="eyebrow">COMMAND CENTER</div>
-      <Link href="/admin" style={navLinkStyle('/admin')} onClick={onNavigate}>
+      <Link href="/admin" className={navClass('/admin')} onClick={onNavigate}>
         <LayoutDashboard size={16} /> Overview
       </Link>
-      <Link href="/admin/bookings" style={navLinkStyle('/admin/bookings')} onClick={onNavigate}>
+      <Link href="/admin/bookings" className={navClass('/admin/bookings')} onClick={onNavigate}>
         <ClipboardList size={16} /> Registrations
       </Link>
-      <Link href="/admin/scan" style={navLinkStyle('/admin/scan')} onClick={onNavigate}>
+      <Link href="/admin/scan" className={navClass('/admin/scan')} onClick={onNavigate}>
         <ScanLine size={16} /> Gate scanner
       </Link>
       {admin?.role === 'SUPER_ADMIN' && (
         <>
           <Link
             href="/admin/settings"
-            style={navLinkStyle('/admin/settings')}
+            className={navClass('/admin/settings')}
             onClick={onNavigate}
           >
             <Settings size={16} /> Payment settings
           </Link>
-          <Link href="/admin/users" style={navLinkStyle('/admin/users')} onClick={onNavigate}>
+          <Link href="/admin/users" className={navClass('/admin/users')} onClick={onNavigate}>
             <Users size={16} /> Admin users
           </Link>
         </>
@@ -158,9 +157,7 @@ export default function AdminShell({ children }: { children: (admin: Admin) => R
               >
                 <div style={{ minWidth: 0 }}>
                   <span className="eyebrow">GCET CUP 2027 / ADMIN</span>
-                  <h1 style={{ font: '800 33px Barlow Condensed', margin: '7px 0' }}>
-                    EVENT CONTROL CENTER
-                  </h1>
+                  <h1 className="admin-title">EVENT CONTROL CENTER</h1>
                 </div>
                 <span className="status-pill APPROVED">
                   {admin.name} · {admin.role.replace('_', ' ')}

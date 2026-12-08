@@ -258,7 +258,7 @@ function ScanInner() {
           </div>
         )}
         {result && (
-          <div className="panel" style={{ marginTop: 23, background: '#071d2d' }}>
+          <div className="panel" style={{ marginTop: 23, background: 'var(--surface-deep)' }}>
             <span className={'status-pill ' + result.status}>{result.status}</span>
             <h2 style={{ marginTop: 12 }}>{result.teamName}</h2>
             <p className="subtle">

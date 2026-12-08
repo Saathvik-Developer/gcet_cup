@@ -1,0 +1,50 @@
+:root {
+  /* Core championship palette */
+  --bg-primary: #050B14;
+  --navy-deep: #08192E;
+  --navy-midnight: #102A4D;
+  --blue-electric: #235CB5;
+  --orange-primary: #FF6B00;
+  --orange-secondary: #FF942E;
+  --cyan-sport: #4FAEC9;
+  --text-primary: #F5F7FA;
+  --text-secondary: #A9B9CF;
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.18);
+  --glass-bg: rgba(8, 25, 46, 0.56);
+  --glass-bg-strong: rgba(5, 11, 20, 0.82);
+
+  /* Compatibility aliases for transactional & admin pages */
+  --bg: var(--bg-primary);
+  --navy: var(--navy-deep);
+  --blue: var(--navy-midnight);
+  --surface: #0C1F38;
+  --surface-raised: #112A4A;
+  --surface-deep: #06101E;
+  --orange: var(--orange-primary);
+  --orange-glow: rgba(255, 107, 0, 0.28);
+  --cyan: var(--cyan-sport);
+  --text: var(--text-primary);
+  --muted: var(--text-secondary);
+  --border: var(--glass-border);
+  --white: #ffffff;
+
+  /* Directional glass & surface elevation */
+  --shadow-glass:
+    0 24px 54px rgba(2, 6, 14, 0.65),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.12);
+  --shadow-card:
+    0 18px 40px rgba(2, 6, 14, 0.55),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-inset:
+    inset 3px 3px 8px rgba(2, 7, 15, 0.72),
+    inset -2px -2px 6px rgba(35, 92, 181, 0.14);
+
+  /* Z-index scale */
+  --z-base: 1;
+  --z-hero-gfx: 2;
+  --z-hero-content: 5;
+  --z-nav: 40;
+  --z-grain: 60;
+  --z-modal: 90;
+}

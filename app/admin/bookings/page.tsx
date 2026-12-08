@@ -37,6 +37,7 @@ export default function Bookings() {
   const [selected, setSelected] = useState<Booking | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
   const inFlight = useRef(false);
 
@@ -110,6 +111,7 @@ export default function Bookings() {
     }
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       const r = await fetch(`/api/admin/bookings/${b.id}/${action}`, {
         method: 'POST',
@@ -124,6 +126,35 @@ export default function Bookings() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(b: Booking) {
+    if (
+      !confirm(
+        `Permanently delete registration ${b.reference} (${b.teamName})? This removes the record, any issued receipt, and uploaded proofs, and updates all dashboard counts.`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await fetch(`/api/admin/bookings/${b.id}`, { method: 'DELETE' });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || `Delete failed (${r.status})`);
+      if (selected?.id === b.id) setSelected(null);
+      setNotice(`Deleted ${b.reference} (${b.teamName}). Counts updated.`);
+      if (items.length === 1 && page > 1) {
+        setPage((p) => p - 1);
+      } else {
+        await load();
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Delete failed');
     } finally {
       setBusy(false);
     }
@@ -182,6 +213,7 @@ export default function Bookings() {
             </button>
           </div>
           {error && <div className="notice error">{error}</div>}
+          {notice && <div className="notice success" style={{ marginBottom: 14 }}>{notice}</div>}
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -211,9 +243,20 @@ export default function Bookings() {
                       <span className={'status-pill ' + b.status}>{b.status}</span>
                     </td>
                     <td>
-                      <button className="btn small alt" onClick={() => setSelected(b)}>
-                        Review
-                      </button>
+                      <div className="inline-actions" style={{ gap: 6, flexWrap: 'nowrap' }}>
+                        <button className="btn small alt" onClick={() => setSelected(b)}>
+                          Review
+                        </button>
+                        {admin.role !== 'COORDINATOR' && (
+                          <button
+                            className="btn small danger"
+                            disabled={busy}
+                            onClick={() => remove(b)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -246,7 +289,14 @@ export default function Bookings() {
                 <div className="dialog-head">
                   <div>
                     <span className="eyebrow">REGISTRATION REVIEW</span>
-                    <h2 style={{ font: '800 31px Barlow Condensed', margin: '9px 0' }}>
+                    <h2
+                      style={{
+                        fontFamily: 'var(--font-display), var(--font-condensed), sans-serif',
+                        fontWeight: 800,
+                        fontSize: 30,
+                        margin: '8px 0',
+                      }}
+                    >
                       {selected.teamName}
                     </h2>
                   </div>
@@ -351,6 +401,15 @@ export default function Bookings() {
                     <span className="notice success">
                       {selected.checkedInAt ? 'Already checked in' : 'Entry QR not yet scanned'}
                     </span>
+                  )}
+                  {admin.role !== 'COORDINATOR' && (
+                    <button
+                      className="btn danger"
+                      disabled={busy}
+                      onClick={() => remove(selected)}
+                    >
+                      Delete entry
+                    </button>
                   )}
                 </div>
               </div>
