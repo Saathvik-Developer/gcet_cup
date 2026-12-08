@@ -106,9 +106,9 @@ export default function Home() {
               <ParallaxLayer offset={24}>
                 <Image
                   className="poster"
-                  src="/event-poster.png"
-                  width={360}
-                  height={480}
+                  src="/event-poster.jpg"
+                  width={682}
+                  height={1024}
                   loading="lazy"
                   alt="Official GCET CUP 2027 sports fest poster"
                 />
