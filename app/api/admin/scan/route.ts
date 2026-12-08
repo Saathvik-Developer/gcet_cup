@@ -32,6 +32,16 @@ export async function GET(req: NextRequest) {
 
   const b = await db.booking.findUnique({
     where: isEntryCode ? { entryCode: lower } : { reference: upper },
+    select: {
+      id: true,
+      reference: true,
+      teamName: true,
+      sport: true,
+      collegeName: true,
+      leaderName: true,
+      status: true,
+      checkedInAt: true,
+    },
   });
 
   if (!b || (a.sport && a.sport !== b.sport)) {
