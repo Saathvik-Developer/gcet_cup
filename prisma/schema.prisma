@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Sport {
+  CRICKET
+  FOOTBALL
+}
+
+enum BookingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  COORDINATOR
+}
+model AdminUser {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role AdminRole @default(COORDINATOR)
+  sport Sport?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  audits AuditLog[]
+}
+model Booking {
+  id String @id @default(cuid())
+  reference String @unique
+  accessToken String @unique
+  entryCode String @unique
+  sport Sport
+  status BookingStatus @default(PENDING)
+  leaderName String
+  leaderEmail String
+  leaderPhone String
+  teamName String
+  collegeName String
+  collegeLocation String
+  captainName String
+  players Json
+  collegeProofKey String
+  paymentProofKey String
+  utr String @unique
+  amount Int
+  paymentUpiId String
+  paymentPayee String
+  paymentConfigVersion Int
+  rejectionReason String?
+  reviewedBy String?
+  reviewedAt DateTime?
+  emailSentAt DateTime?
+  emailError String?
+  checkedInAt DateTime?
+  checkedInBy String?
+  receipt Receipt?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([sport,status])
+  @@index([status])
+  @@index([checkedInAt])
+  @@index([createdAt])
+}
+model Receipt {
+  id String @id @default(cuid())
+  bookingId String @unique
+  booking Booking @relation(fields:[bookingId],references:[id],onDelete:Restrict)
+  invoiceNumber String @unique
+  verificationCode String @unique
+  integrityHash String
+  issuedAt DateTime @default(now())
+  @@index([invoiceNumber])
+}
+model PaymentSettings {
+  id String @id @default("current")
+  upiId String @default("")
+  payeeName String @default("Geethanjali College of Engineering and Technology")
+  qrImageKey String?
+  version Int @default(1)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+model EventSettings {
+  id String @id @default("current")
+  cricketLimit Int?
+  footballLimit Int?
+  registrationOpen Boolean @default(true)
+  updatedAt DateTime @updatedAt
+}
+model AuditLog {
+  id String @id @default(cuid())
+  adminId String
+  admin AdminUser @relation(fields:[adminId], references:[id])
+  action String
+  targetId String?
+  details Json?
+  createdAt DateTime @default(now())
+  @@index([createdAt])
+}
+model RateLimit {
+  key String @id
+  count Int @default(1)
+  windowStart DateTime @default(now())
+}

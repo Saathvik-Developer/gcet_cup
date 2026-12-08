@@ -1,0 +1,3 @@
+import {db} from '@/lib/db';import {fail} from '@/lib/http';import {makePass} from '@/lib/pass';
+export const runtime='nodejs';
+export async function GET(_req:Request,{params}:{params:Promise<{token:string}>}){const {token}=await params;if(!/^[0-9a-f]{48}$/.test(token))return fail('Not found',404);const b=await db.booking.findUnique({where:{accessToken:token}});if(!b||b.status!=='APPROVED')return fail('Pass not available',404);const pdf=await makePass(b);return new Response(new Uint8Array(pdf),{headers:{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="${b.reference}.pdf"`,'Cache-Control':'private, no-store'}});}

@@ -1,0 +1,3 @@
+import {db} from '@/lib/db';import {json,fail} from '@/lib/http';
+export const dynamic='force-dynamic';
+export async function GET(_req:Request,{params}:{params:Promise<{token:string}>}){const {token}=await params;if(!/^[0-9a-f]{48}$/.test(token))return fail('Not found',404);const b=await db.booking.findUnique({where:{accessToken:token},include:{receipt:true}});if(!b)return fail('Not found',404);return json({reference:b.reference,sport:b.sport,teamName:b.teamName,collegeName:b.collegeName,leaderName:b.leaderName,status:b.status,amount:b.amount,createdAt:b.createdAt,rejectionReason:b.rejectionReason,emailSentAt:b.emailSentAt,checkedInAt:b.checkedInAt,invoiceNumber:b.receipt?.invoiceNumber??null});}

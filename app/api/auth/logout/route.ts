@@ -1,0 +1,1 @@
+import {NextRequest} from 'next/server';import {clearSession} from '@/lib/auth';import {fail,json,sameOrigin} from '@/lib/http';export async function POST(req:NextRequest){if(!sameOrigin(req))return fail('Invalid origin',403);await clearSession();return json({ok:true});}

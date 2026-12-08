@@ -1,0 +1,3 @@
+import Image from 'next/image';
+
+export default function Footer(){return <footer className="footer"><div className="shell footer-inner"><div className="footer-copy"><span>© GCET CUP 2027 · Geethanjali College of Engineering and Technology</span><span>Cheeryal (V), Keesara (M), Medchal (D), Telangana 501301 · India</span><strong>Created by Saathvik Vinnakota III Cyber Security</strong></div><div className="footer-logos"><Image src="/cap-logo.png" width={72} height={72} className="cap-logo" alt="GCET Cup emblem"/><Image src="/mediahouse-logo.png" width={94} height={94} className="mediahouse-logo" alt="Media House logo"/></div></div></footer>}

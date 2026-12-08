@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+.env
+.env.local
+.env.production
+first-test-result.json
+node_modules/
+.next/
+
+.local-outbox/
+first-test-result.json

@@ -1,0 +1,1 @@
+import {currentAdmin} from '@/lib/auth';import {json} from '@/lib/http';export async function GET(){const u=await currentAdmin();return json({user:u?{id:u.id,name:u.name,email:u.email,role:u.role,sport:u.sport}:null});}
