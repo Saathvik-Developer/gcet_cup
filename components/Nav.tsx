@@ -27,7 +27,7 @@ export default function Nav() {
         >
           <Image
             className="college-logo"
-            src="/gcet-cup-logo.jpg"
+            src="/gcet-cup-logo.png"
             width={56}
             height={42}
             priority
