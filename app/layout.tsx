@@ -3,6 +3,7 @@ import './globals.css';
 import './branding.css';
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import GlobalPageLoader from '@/components/GlobalPageLoader';
 
 const tomorrow = localFont({
   src: [
@@ -60,7 +61,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${tomorrow.variable} ${barlowCondensed.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        <GlobalPageLoader />
+        {children}
+      </body>
     </html>
   );
 }

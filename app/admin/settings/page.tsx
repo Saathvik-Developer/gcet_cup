@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import AdminShell from '@/components/AdminShell';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 import { SPORTS } from '@/lib/constants';
 import { buildFixedUpiUri, generateUpiQrDataUrl } from '@/lib/upi';
 
@@ -127,7 +128,11 @@ export default function Settings() {
             rewrites the UPI saved against earlier registrations.
           </p>
           {!d ? (
-            <div className="notice">Loading settings…</div>
+            <ChampionshipLoader
+              variant="inline"
+              label="LOADING PAYMENT & EVENT SETTINGS…"
+              sublabel="Fetching UPI configuration and squad caps"
+            />
           ) : (
             <form className="panel" onSubmit={submit}>
               <h2>Live UPI recipient</h2>

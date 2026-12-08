@@ -4,6 +4,7 @@ import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 
 type Status = {
   reference: string;
@@ -47,7 +48,11 @@ export default function StatusPage({ params }: { params: Promise<{ token: string
           <h1 className="form-title">REGISTRATION STATUS.</h1>
           {error && <div className="notice error">{error}</div>}
           {!b && !error ? (
-            <div className="notice">Loading status…</div>
+            <ChampionshipLoader
+              variant="inline"
+              label="LOADING REGISTRATION STATUS…"
+              sublabel="Verifying team approval and entry pass availability"
+            />
           ) : (
             b && (
               <div className="panel">

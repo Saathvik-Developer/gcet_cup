@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AdminShell, { type Admin } from '@/components/AdminShell';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 import { RefreshCw, Radio } from 'lucide-react';
 
 type SportBreakdown = {
@@ -167,6 +168,13 @@ function AdminContent({ admin }: { admin: Admin }) {
         </div>
       )}
 
+      {loading && !stats ? (
+        <ChampionshipLoader
+          variant="inline"
+          label="SYNCING LIVE CHAMPIONSHIP METRICS…"
+          sublabel="Pulling real-time team counts and revenue totals"
+        />
+      ) : (
       <div className="stats-grid">
         {[
           { k: 'All registrations', v: stats?.total },
@@ -180,6 +188,7 @@ function AdminContent({ admin }: { admin: Admin }) {
           </div>
         ))}
       </div>
+      )}
 
       <div className="form-grid" style={{ marginTop: 20 }}>
         <div className="panel">

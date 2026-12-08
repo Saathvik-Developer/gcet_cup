@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import AdminShell from '@/components/AdminShell';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 
 type User = {
   id: string;
@@ -23,6 +24,7 @@ export default function Users() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [isError, setIsError] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -33,6 +35,8 @@ export default function Users() {
     } catch (e) {
       setIsError(true);
       setMessage(e instanceof Error ? e.message : 'Unable to load organizers');
+    } finally {
+      setInitialLoading(false);
     }
   }, []);
 
@@ -137,6 +141,13 @@ export default function Users() {
               </button>
             </form>
           </div>
+          {initialLoading ? (
+            <ChampionshipLoader
+              variant="inline"
+              label="LOADING ORGANIZER ACCOUNTS…"
+              sublabel="Fetching authorized coordinator and admin list"
+            />
+          ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -161,6 +172,7 @@ export default function Users() {
               </tbody>
             </table>
           </div>
+          )}
           <p className="subtle">
             For password resets and disabling accounts, use an approved administrator database
             procedure. Do not share credentials by email or chat.

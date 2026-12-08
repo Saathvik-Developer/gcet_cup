@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import ChampionshipLoader from './ChampionshipLoader';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { SPORTS, type SportKey } from '@/lib/constants';
@@ -301,7 +302,11 @@ export default function Registration() {
         <section className="panel">
           <h2>06 / UPI payment</h2>
           {!config ? (
-            <div className="notice">Loading latest payment instructions…</div>
+            <ChampionshipLoader
+              variant="inline"
+              label="GENERATING LOCKED UPI QR…"
+              sublabel="Syncing official college payment details"
+            />
           ) : !config.payment.upiId ? (
             <div className="notice warn">
               The organizing committee has not activated payments yet. Please check again
@@ -343,7 +348,7 @@ export default function Registration() {
                   )}
                 </div>
                 <div>
-                  <span className="eyebrow">LOCKED REGISTRATION FEE · NON-EDITABLE QR</span>
+                  <span className="eyebrow">REGISTRATION FEE</span>
                   <div
                     style={{
                       fontFamily: 'var(--font-mono), monospace',

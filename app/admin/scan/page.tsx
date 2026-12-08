@@ -2,6 +2,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import AdminShell from '@/components/AdminShell';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 
 type Result = {
   id: string;
@@ -24,7 +25,15 @@ export default function Scan() {
   return (
     <AdminShell>
       {() => (
-        <Suspense fallback={<div className="panel"><p>Loading scanner…</p></div>}>
+        <Suspense
+          fallback={
+            <ChampionshipLoader
+              variant="page"
+              label="CALIBRATING GATE SCANNER…"
+              sublabel="Preparing QR reader and check-in console"
+            />
+          }
+        >
           <ScanInner />
         </Suspense>
       )}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Nav from './Nav';
+import ChampionshipLoader from './ChampionshipLoader';
 import {
   LayoutDashboard,
   ClipboardList,
@@ -119,7 +120,13 @@ export default function AdminShell({ children }: { children: (admin: Admin) => R
     <div className="page">
       <Nav />
       {loading ? (
-        <div className="shell section">Checking admin session…</div>
+        <div className="shell section">
+          <ChampionshipLoader
+            variant="page"
+            label="VERIFYING ORGANIZER SESSION…"
+            sublabel="Checking permissions and championship access"
+          />
+        </div>
       ) : (
         admin && (
           <div className="admin-layout">

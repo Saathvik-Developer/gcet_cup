@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import AdminShell, { type Admin } from '@/components/AdminShell';
+import ChampionshipLoader from '@/components/ChampionshipLoader';
 
 type Booking = {
   id: string;
@@ -39,6 +40,7 @@ export default function Bookings() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [lastUpdated, setLastUpdated] = useState('');
+  const [initialLoading, setInitialLoading] = useState(true);
   const inFlight = useRef(false);
 
   const load = useCallback(async () => {
@@ -67,6 +69,7 @@ export default function Bookings() {
       setError(e instanceof Error ? e.message : 'Unable to refresh registrations');
     } finally {
       inFlight.current = false;
+      setInitialLoading(false);
     }
   }, [page, sport, status, q]);
 
@@ -262,7 +265,15 @@ export default function Bookings() {
                 ))}
               </tbody>
             </table>
-            {!items.length && <div className="notice">No registrations match these filters.</div>}
+            {initialLoading ? (
+              <ChampionshipLoader
+                variant="inline"
+                label="LOADING REGISTRATIONS…"
+                sublabel="Fetching submitted squads, UTR proofs and statuses"
+              />
+            ) : (
+              !items.length && <div className="notice">No registrations match these filters.</div>
+            )}
           </div>
           <div className="inline-actions" style={{ marginTop: 17, alignItems: 'center' }}>
             <button
