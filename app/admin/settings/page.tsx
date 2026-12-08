@@ -120,8 +120,8 @@ export default function Settings() {
     <AdminShell>
       {() => (
         <>
-          <h2 className="heading" style={{ fontSize: 42 }}>
-            PAYMENT & EVENT SETTINGS.
+          <h2 className="admin-page-heading">
+            PAYMENT &amp; EVENT SETTINGS.
           </h2>
           <p className="subtle">
             Only the super admin can change public payment details. Changing a QR never

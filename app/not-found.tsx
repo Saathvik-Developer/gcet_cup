@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import MagneticButton from '@/components/motion/MagneticButton';
-import { ArrowLeft, ArrowUpRight, Compass, ShieldCheck, Trophy } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Compass, CalendarCheck, Trophy } from 'lucide-react';
 
 export default function NotFound() {
   return (
@@ -77,11 +77,11 @@ export default function NotFound() {
                   <span>Submit squad &amp; payment</span>
                 </div>
               </Link>
-              <Link href="/admin/login" className="notfound-quick-link">
-                <ShieldCheck size={16} />
+              <Link href="/#how" className="notfound-quick-link">
+                <CalendarCheck size={16} />
                 <div>
-                  <strong>Admin Portal</strong>
-                  <span>Organizers &amp; gate scanner</span>
+                  <strong>How It Works</strong>
+                  <span>Steps from entry to pass</span>
                 </div>
               </Link>
             </div>

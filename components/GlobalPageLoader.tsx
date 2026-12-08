@@ -66,7 +66,7 @@ export default function GlobalPageLoader() {
     if (!reducedMotion) {
       overlayDelayRef.current = window.setTimeout(() => {
         setNavOverlayVisible(true);
-      }, 150);
+      }, 120);
     }
 
     failsafeRef.current = window.setTimeout(() => {
@@ -83,22 +83,22 @@ export default function GlobalPageLoader() {
     }
 
     let cancelled = false;
-    const minReveal = new Promise((r) => window.setTimeout(r, 340));
+    const minReveal = new Promise((r) => window.setTimeout(r, 180));
     const fontsReady =
       document.fonts?.ready?.catch(() => undefined) ?? Promise.resolve();
-    const maxWait = new Promise((r) => window.setTimeout(r, 700));
+    const maxWait = new Promise((r) => window.setTimeout(r, 320));
 
     Promise.all([minReveal, Promise.race([fontsReady, maxWait])]).then(() => {
       if (cancelled) return;
       setBootLeaving(true);
       window.setTimeout(() => {
         if (!cancelled) setBootVisible(false);
-      }, 360);
+      }, 240);
     });
 
     const hardStop = window.setTimeout(() => {
       if (!cancelled) setBootVisible(false);
-    }, 1400);
+    }, 900);
 
     return () => {
       cancelled = true;

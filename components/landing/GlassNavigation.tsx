@@ -66,12 +66,6 @@ export default function GlassNavigation() {
             <Link href="/#how" className="nav-link hide-mobile">
               How it works
             </Link>
-            <Link
-              href="/admin/login"
-              className={`nav-link hide-mobile${pathname.startsWith('/admin') ? ' is-active' : ''}`}
-            >
-              Admin
-            </Link>
             <Link href="/register" className="btn small nav-cta">
               Register <ArrowUpRight size={14} className="btn-arrow" />
             </Link>
@@ -100,9 +94,6 @@ export default function GlassNavigation() {
             </Link>
             <Link href="/#how" onClick={() => setOpen(false)}>
               How it works
-            </Link>
-            <Link href="/admin/login" onClick={() => setOpen(false)}>
-              Admin Portal
             </Link>
             <Link
               href="/register"

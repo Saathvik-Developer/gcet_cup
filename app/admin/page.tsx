@@ -252,7 +252,7 @@ function AdminContent({ admin }: { admin: Admin }) {
             Manage all registrations →
           </Link>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap booking-desktop-table">
           <table className="table">
             <thead>
               <tr>
@@ -285,6 +285,35 @@ function AdminContent({ admin }: { admin: Admin }) {
           </table>
           {stats && !stats.recent.length && (
             <div className="notice">No registrations recorded yet.</div>
+          )}
+        </div>
+        <div className="booking-mobile-cards">
+          {stats && !stats.recent.length ? (
+            <div className="notice">No registrations recorded yet.</div>
+          ) : (
+            stats?.recent?.map((b) => (
+              <div className="booking-mobile-card" key={b.id}>
+                <div className="booking-mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block', fontSize: 15 }}>{b.teamName}</strong>
+                    <span className="subtle">{b.collegeName}</span>
+                  </div>
+                  <span className={`status-pill ${b.status}`}>{b.status}</span>
+                </div>
+                <div className="booking-mobile-meta">
+                  <div>
+                    <label>Reference</label>
+                    <span>{b.reference}</span>
+                  </div>
+                  <div>
+                    <label>Sport / UTR</label>
+                    <span>
+                      {b.sport} · {b.utr}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))
           )}
         </div>
       </div>

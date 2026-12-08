@@ -11,7 +11,7 @@ export async function makePass(b:Booking){
  page.drawText('GCET CUP 2027',{x:35,y:735,size:41,font:bold,color:white});
  page.drawText('OFFICIAL TEAM ENTRY PASS',{x:35,y:690,size:16,font:bold,color:orange});
  page.drawText(`REFERENCE: ${b.reference}`,{x:35,y:651,size:12,font:bold,color:white});
- const qr=await QRCode.toDataURL(`${publicBase()}/entry?code=${encodeURIComponent(b.entryCode)}`,{margin:1,width:460,errorCorrectionLevel:'H'});
+ const qr=await QRCode.toDataURL(`${publicBase()}/entry?code=${encodeURIComponent(b.entryCode)}`,{margin:1,width:320,errorCorrectionLevel:'M'});
  const img=await pdf.embedPng(Buffer.from(qr.split(',')[1],'base64'));page.drawImage(img,{x:339,y:272,width:207,height:207});
  const fields:[string,string][]=[['SPORT',SPORTS[b.sport].name.toUpperCase()],['TEAM',b.teamName],['COLLEGE',b.collegeName],['TEAM LEADER',b.leaderName],['CAPTAIN',b.captainName],['MATCH DATES',SPORTS[b.sport].dates],['REGISTRATION PAID',`INR ${b.amount.toLocaleString('en-IN')}`],['PAYMENT REFERENCE',b.utr]];
  let y=560;for(const [key,value] of fields){page.drawText(key,{x:36,y,size:10,font:bold,color:muted});y-=22;let clean=value.replace(/[^\x20-\x7e]/g,'-');while(clean.length>42){page.drawText(clean.slice(0,42),{x:36,y,size:13,font:bold,color:navy});clean=clean.slice(42);y-=19;}page.drawText(clean,{x:36,y,size:13,font:bold,color:navy});y-=43;}

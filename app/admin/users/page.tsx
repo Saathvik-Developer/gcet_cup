@@ -76,7 +76,7 @@ export default function Users() {
     <AdminShell>
       {() => (
         <>
-          <h2 className="heading" style={{ fontSize: 42 }}>
+          <h2 className="admin-page-heading">
             ORGANIZER ACCOUNTS.
           </h2>
           <div className="panel">
@@ -148,7 +148,8 @@ export default function Users() {
               sublabel="Fetching authorized coordinator and admin list"
             />
           ) : (
-          <div className="table-wrap">
+          <>
+          <div className="table-wrap booking-desktop-table">
             <table className="table">
               <thead>
                 <tr>
@@ -172,6 +173,32 @@ export default function Users() {
               </tbody>
             </table>
           </div>
+          <div className="booking-mobile-cards">
+            {users.map((u) => (
+              <div className="booking-mobile-card" key={u.id}>
+                <div className="booking-mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <strong style={{ display: 'block', fontSize: 15 }}>{u.name}</strong>
+                    <span className="subtle">{u.email}</span>
+                  </div>
+                  <span className={'status-pill ' + (u.active ? 'APPROVED' : 'REJECTED')}>
+                    {u.active ? 'ACTIVE' : 'DISABLED'}
+                  </span>
+                </div>
+                <div className="booking-mobile-meta">
+                  <div>
+                    <label>Role</label>
+                    <span>{u.role}</span>
+                  </div>
+                  <div>
+                    <label>Sport access</label>
+                    <span>{u.sport || 'Both'}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
           )}
           <p className="subtle">
             For password resets and disabling accounts, use an approved administrator database
