@@ -27,11 +27,11 @@ export default function Nav() {
         >
           <Image
             className="college-logo"
-            src="/college-logo.png"
-            width={48}
-            height={48}
+            src="/gcet-cup-logo.jpg"
+            width={56}
+            height={42}
             priority
-            alt="Geethanjali College logo"
+            alt="GCET Cup 2027 logo"
           />
           <span>
             GCET CUP <span style={{ color: 'var(--orange)' }}>2027</span>

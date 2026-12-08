@@ -17,3 +17,5 @@ first-test-result.json
 tmp/
 tmp-*.pdf
 tmp-*.png
+
+.vercel
