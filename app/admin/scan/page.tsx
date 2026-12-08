@@ -14,6 +14,7 @@ import {
   ShieldAlert,
   Upload,
   Vibrate,
+  Volume2,
   X,
   XCircle,
 } from 'lucide-react';
@@ -29,7 +30,13 @@ type Result = {
   checkedInAt: string | null;
 };
 
-type VerdictKind = 'approved' | 'checked_in_now' | 'already_in' | 'pending' | 'rejected' | 'error';
+type VerdictKind =
+  | 'approved'
+  | 'checked_in_now'
+  | 'already_in'
+  | 'pending'
+  | 'rejected'
+  | 'error';
 
 type ScanPopup = {
   verdict: VerdictKind;
@@ -46,7 +53,20 @@ type ScanHistoryItem = {
   verdict: VerdictKind;
 };
 
+type CameraPermission = 'idle' | 'requesting' | 'granted' | 'denied' | 'unavailable';
+type ScanMode = 'continuous' | 'single';
+
 type ScannerInstance = {
+  start: (
+    cam: string | { facingMode: string },
+    cfg: {
+      fps: number;
+      qrbox: (vw: number, vh: number) => { width: number; height: number };
+      aspectRatio: number;
+    },
+    onSuccess: (txt: string) => void,
+    onErr: () => void
+  ) => Promise<void>;
   stop: () => Promise<void>;
   clear: () => void;
   scanFile: (file: File, showImage?: boolean) => Promise<string>;
@@ -75,27 +95,49 @@ export default function Scan() {
 function ScanInner() {
   const params = useSearchParams();
   const initial = params.get('code') || '';
+
   const [code, setCode] = useState(initial);
   const [popup, setPopup] = useState<ScanPopup | null>(null);
   const [message, setMessage] = useState('');
-  const [running, setRunning] = useState(false);
+  const [scannerActive, setScannerActive] = useState(false);
+  const [cameraPermission, setCameraPermission] = useState<CameraPermission>('idle');
+  const [cameraError, setCameraError] = useState('');
+  const [scanMode, setScanMode] = useState<ScanMode>('continuous');
   const [lookingUp, setLookingUp] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
   const [vibrationEnabled, setVibrationEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [autoCheckin, setAutoCheckin] = useState(false);
   const [history, setHistory] = useState<ScanHistoryItem[]>([]);
+  const [gateStats, setGateStats] = useState<{
+    entered: number;
+    remaining: number;
+    total: number;
+  } | null>(null);
 
-  const scanner = useRef<ScannerInstance | null>(null);
+  const html5QrRef = useRef<ScannerInstance | null>(null);
   const searching = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const lastScanRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+  const lastScannedRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+  const autoClearTimerRef = useRef<number | null>(null);
+
+  const scanModeRef = useRef<ScanMode>(scanMode);
   const vibrationRef = useRef(vibrationEnabled);
+  const soundRef = useRef(soundEnabled);
   const autoCheckinRef = useRef(autoCheckin);
   const popupOpenRef = useRef(false);
 
   useEffect(() => {
+    scanModeRef.current = scanMode;
+  }, [scanMode]);
+
+  useEffect(() => {
     vibrationRef.current = vibrationEnabled;
   }, [vibrationEnabled]);
+
+  useEffect(() => {
+    soundRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   useEffect(() => {
     autoCheckinRef.current = autoCheckin;
@@ -105,14 +147,99 @@ function ScanInner() {
     popupOpenRef.current = popup !== null;
   }, [popup]);
 
+  const loadGateStats = useCallback(async () => {
+    try {
+      const r = await fetch(`/api/admin/stats?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const total = Number(d.approved ?? 0);
+      const entered = Number(d.checkins ?? 0);
+      setGateStats({
+        entered,
+        total,
+        remaining: Math.max(0, total - entered),
+      });
+    } catch {
+      // Non-blocking metrics fetch
+    }
+  }, []);
+
+  useEffect(() => {
+    loadGateStats();
+  }, [loadGateStats]);
+
+  const clearAutoAdvance = useCallback(() => {
+    if (autoClearTimerRef.current !== null) {
+      window.clearTimeout(autoClearTimerRef.current);
+      autoClearTimerRef.current = null;
+    }
+  }, []);
+
   const buzz = useCallback((pattern: number | number[]) => {
     if (!vibrationRef.current) return;
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       try {
         navigator.vibrate(pattern);
       } catch {
-        // Ignore on unsupported browsers
+        // Ignore on browsers that disallow vibration
       }
+    }
+  }, []);
+
+  const playSound = useCallback((type: 'success' | 'duplicate' | 'error' | 'warning') => {
+    if (!soundRef.current || typeof window === 'undefined') return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const audioCtx = new AudioCtx();
+      if (type === 'duplicate') {
+        [600, 450, 320].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.frequency.value = freq;
+          osc.type = 'square';
+          gain.gain.setValueAtTime(0.32, audioCtx.currentTime + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i * 0.16 + 0.14);
+          osc.start(audioCtx.currentTime + i * 0.16);
+          osc.stop(audioCtx.currentTime + i * 0.16 + 0.14);
+        });
+        return;
+      }
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      if (type === 'success') {
+        osc.frequency.value = 880;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.38, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.35);
+      } else if (type === 'error') {
+        osc.frequency.value = 300;
+        osc.type = 'square';
+        gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.3);
+      } else {
+        osc.frequency.value = 520;
+        osc.type = 'sawtooth';
+        gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.32);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.32);
+      }
+    } catch {
+      // Ignore audio autoplay blocks cleanly
     }
   }, []);
 
@@ -121,19 +248,31 @@ function ScanInner() {
       setHistory((prev) => [
         {
           key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          time: new Date().toLocaleTimeString('en-IN'),
+          time: new Date().toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          }),
           teamName,
           reference,
           verdict,
         },
-        ...prev.slice(0, 7),
+        ...prev.slice(0, 19),
       ]);
     },
     []
   );
 
+  const dismissPopup = useCallback(() => {
+    clearAutoAdvance();
+    setPopup(null);
+    setCode('');
+    lastScannedRef.current = { code: '', at: 0 };
+  }, [clearAutoAdvance]);
+
   const performCheckin = useCallback(
     async (target: Result): Promise<boolean> => {
+      clearAutoAdvance();
       setCheckingIn(true);
       try {
         const r = await fetch(`/api/admin/bookings/${target.id}/checkin`, {
@@ -142,6 +281,7 @@ function ScanInner() {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) {
           buzz([220, 70, 220]);
+          playSound('error');
           const errText = d.error || `Check-in failed (${r.status})`;
           setMessage(errText);
           setPopup({
@@ -152,33 +292,46 @@ function ScanInner() {
           });
           return false;
         }
+
         const checkedAt = new Date().toISOString();
         const updated: Result = { ...target, checkedInAt: checkedAt };
         buzz([80, 45, 140]);
+        playSound('success');
         setMessage(`ENTRY CONFIRMED — ${target.teamName}`);
         setPopup({
           verdict: 'checked_in_now',
-          title: 'ENTRY CONFIRMED',
+          title: 'ENTRY GRANTED',
           subtitle: `${target.teamName} verified & checked in at the gate.`,
           result: updated,
         });
         recordHistory(target.teamName, target.reference, 'checked_in_now');
+        loadGateStats();
+
+        if (scanModeRef.current === 'continuous') {
+          autoClearTimerRef.current = window.setTimeout(() => {
+            setPopup(null);
+            setCode('');
+            lastScannedRef.current = { code: '', at: 0 };
+          }, 2200);
+        }
         return true;
       } catch {
         buzz([220, 70, 220]);
+        playSound('error');
         setMessage('Network error while confirming check-in. Please retry.');
         return false;
       } finally {
         setCheckingIn(false);
       }
     },
-    [buzz, recordHistory]
+    [buzz, clearAutoAdvance, loadGateStats, playSound, recordHistory]
   );
 
   const lookup = useCallback(
     async (value: string) => {
       const trimmed = value.trim();
       if (!trimmed || searching.current) return;
+      clearAutoAdvance();
       searching.current = true;
       setLookingUp(true);
       setMessage('');
@@ -191,10 +344,11 @@ function ScanInner() {
         if (!r.ok) {
           const errMsg = d.error || `Invalid pass (${r.status})`;
           buzz([240, 70, 240]);
+          playSound('error');
           setMessage(errMsg);
           setPopup({
             verdict: 'error',
-            title: 'INVALID / NOT FOUND',
+            title: 'INVALID PASS',
             subtitle: errMsg,
             result: null,
           });
@@ -205,8 +359,9 @@ function ScanInner() {
         const team = d as Result;
 
         if (team.checkedInAt) {
-          buzz([110, 60, 110]);
-          setMessage(`ALREADY CHECKED IN — ${team.teamName}`);
+          buzz([130, 60, 130, 60, 130]);
+          playSound('duplicate');
+          setMessage(`DUPLICATE PASS — ${team.teamName} ALREADY CHECKED IN`);
           setPopup({
             verdict: 'already_in',
             title: 'ALREADY CHECKED IN',
@@ -222,11 +377,12 @@ function ScanInner() {
             await performCheckin(team);
           } else {
             buzz([80, 45, 130]);
-            setMessage(`APPROVED PASS — ${team.teamName}`);
+            playSound('success');
+            setMessage(`VALID PASS — ${team.teamName}`);
             setPopup({
               verdict: 'approved',
-              title: 'APPROVED · VALID PASS',
-              subtitle: 'Payment verified. Ready to admit this team.',
+              title: 'APPROVED · ALLOW ENTRY',
+              subtitle: 'Payment verified. Tap Confirm Entry to mark team check-in.',
               result: team,
             });
             recordHistory(team.teamName, team.reference, 'approved');
@@ -236,7 +392,8 @@ function ScanInner() {
 
         if (team.status === 'PENDING') {
           buzz([130, 60, 130]);
-          setMessage(`NOT APPROVED YET — Payment verification pending for ${team.teamName}`);
+          playSound('warning');
+          setMessage(`NOT APPROVED YET — Payment pending for ${team.teamName}`);
           setPopup({
             verdict: 'pending',
             title: 'NOT APPROVED YET (PENDING)',
@@ -248,6 +405,7 @@ function ScanInner() {
         }
 
         buzz([240, 70, 240]);
+        playSound('error');
         setMessage(`REJECTED PASS — ${team.teamName}`);
         setPopup({
           verdict: 'rejected',
@@ -258,6 +416,7 @@ function ScanInner() {
         recordHistory(team.teamName, team.reference, 'rejected');
       } catch (e) {
         buzz([240, 70, 240]);
+        playSound('error');
         const errMsg = e instanceof Error ? e.message : 'Invalid pass';
         setMessage(errMsg);
         setPopup({
@@ -271,16 +430,16 @@ function ScanInner() {
         setLookingUp(false);
       }
     },
-    [buzz, performCheckin, recordHistory]
+    [buzz, clearAutoAdvance, performCheckin, playSound, recordHistory]
   );
 
   useEffect(() => {
     if (initial) lookup(initial);
   }, [initial, lookup]);
 
-  const stop = useCallback(async () => {
-    const inst = scanner.current;
-    scanner.current = null;
+  const stopScanner = useCallback(async () => {
+    const inst = html5QrRef.current;
+    html5QrRef.current = null;
     if (inst) {
       try {
         await inst.stop();
@@ -290,70 +449,135 @@ function ScanInner() {
       try {
         inst.clear();
       } catch {
-        // Ignore clear error
+        // Ignore clear errors
       }
     }
-    setRunning(false);
+    setScannerActive(false);
   }, []);
 
-  async function start() {
+  const requestCameraAndStart = useCallback(async () => {
+    setCameraError('');
     setMessage('');
+
+    const isSecure =
+      window.isSecureContext ||
+      window.location.protocol === 'https:' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+
+    if (!isSecure) {
+      setCameraPermission('unavailable');
+      setCameraError(
+        'Camera requires HTTPS. You are on HTTP which blocks camera access on mobile. Please open this page over HTTPS.'
+      );
+      return;
+    }
+
+    setCameraPermission('requesting');
+    setScannerActive(true);
+    await new Promise((r) => window.setTimeout(r, 300));
+
     try {
       const { Html5Qrcode } = await import('html5-qrcode');
-      await stop();
-      const s = new Html5Qrcode('scanner-reader') as unknown as ScannerInstance;
-      scanner.current = s;
-
-      let cameraConfig: string | { facingMode: string } = { facingMode: 'environment' };
-      try {
-        const cameras = await Html5Qrcode.getCameras();
-        if (cameras.length > 0) {
-          const backCam = cameras.find((c) => /back|rear|environment/i.test(c.label));
-          cameraConfig = (backCam || cameras[0]).id;
-        }
-      } catch {
-        // Fall back to facingMode constraint if getCameras fails
+      if (html5QrRef.current) {
+        try {
+          await html5QrRef.current.stop();
+        } catch {}
+        try {
+          html5QrRef.current.clear();
+        } catch {}
+        html5QrRef.current = null;
       }
 
-      await (s as unknown as {
-        start: (
-          cam: string | { facingMode: string },
-          cfg: { fps: number; qrbox: { width: number; height: number } },
-          onSuccess: (txt: string) => void,
-          onErr: () => void
-        ) => Promise<void>;
-      }).start(
-        cameraConfig,
-        { fps: 12, qrbox: { width: 240, height: 240 } },
-        (txt) => {
-          const clean = txt.trim();
+      const html5Qr = new Html5Qrcode('scanner-reader') as unknown as ScannerInstance;
+      html5QrRef.current = html5Qr;
+
+      await html5Qr.start(
+        { facingMode: 'environment' },
+        {
+          fps: 10,
+          qrbox: (vw, vh) => {
+            const edge = Math.min(vw, vh);
+            const size = Math.max(180, Math.min(280, Math.floor(edge * 0.7)));
+            return { width: size, height: size };
+          },
+          aspectRatio: 1.0,
+        },
+        (decodedText) => {
+          const clean = decodedText.trim();
           if (!clean) return;
           const now = Date.now();
           if (searching.current) return;
-          // Prevent spamming identical QR while held in frame
           if (
-            clean === lastScanRef.current.code &&
-            (popupOpenRef.current || now - lastScanRef.current.at < 3500)
+            clean === lastScannedRef.current.code &&
+            (popupOpenRef.current || now - lastScannedRef.current.at < 3000)
           ) {
             return;
           }
-          lastScanRef.current = { code: clean, at: now };
+          lastScannedRef.current = { code: clean, at: now };
+          window.setTimeout(() => {
+            if (lastScannedRef.current.code === clean && !popupOpenRef.current) {
+              lastScannedRef.current = { code: '', at: 0 };
+            }
+          }, 3000);
+
           buzz(35);
           setCode(clean);
-          // Camera keeps running continuously for the next team pass
           lookup(clean);
+
+          if (scanModeRef.current === 'single') {
+            html5Qr
+              .stop()
+              .then(() => {
+                try {
+                  html5Qr.clear();
+                } catch {}
+                if (html5QrRef.current === html5Qr) html5QrRef.current = null;
+                setScannerActive(false);
+              })
+              .catch(() => {});
+          }
         },
         () => {}
       );
-      setRunning(true);
-    } catch {
-      scanner.current = null;
-      setMessage(
-        'Camera unavailable. Allow camera access (HTTPS on mobile), upload a QR image, or enter the code manually.'
-      );
-      setRunning(false);
+
+      setCameraPermission('granted');
+    } catch (e) {
+      setScannerActive(false);
+      html5QrRef.current = null;
+      const errObj = e as { message?: string };
+      const msg = String(errObj?.message || e || '').toLowerCase();
+
+      if (msg.includes('permission') || msg.includes('denied') || msg.includes('notallowed')) {
+        setCameraPermission('denied');
+        setCameraError(
+          'Camera permission denied. On mobile: tap the lock/info icon in the address bar -> Camera -> Allow, then reload.'
+        );
+      } else if (
+        msg.includes('not found') ||
+        msg.includes('requested device not found') ||
+        msg.includes('no camera')
+      ) {
+        setCameraPermission('unavailable');
+        setCameraError('No camera found on this device.');
+      } else if (
+        msg.includes('not readable') ||
+        msg.includes('could not start') ||
+        msg.includes('in use')
+      ) {
+        setCameraPermission('unavailable');
+        setCameraError(
+          'Camera is busy or blocked. Close other apps using the camera and try again.'
+        );
+      } else if (msg.includes('secure context') || msg.includes('mediadevices')) {
+        setCameraPermission('unavailable');
+        setCameraError('Camera requires HTTPS. Please open this page via HTTPS.');
+      } else {
+        setCameraPermission('unavailable');
+        setCameraError(`Camera error: ${errObj?.message || String(e)}`);
+      }
     }
-  }
+  }, [buzz, lookup]);
 
   async function scanImageFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -361,10 +585,9 @@ function ScanInner() {
     if (!file) return;
     setMessage('');
     try {
-      const wasRunning = running;
-      if (wasRunning) await stop();
+      if (scannerActive) await stopScanner();
       const { Html5Qrcode } = await import('html5-qrcode');
-      const s = new Html5Qrcode('scanner-reader') as unknown as ScannerInstance;
+      const s = new Html5Qrcode('scanner-file-decoder') as unknown as ScannerInstance;
       const decoded = await s.scanFile(file, false);
       try {
         s.clear();
@@ -374,6 +597,7 @@ function ScanInner() {
       await lookup(decoded);
     } catch {
       buzz([240, 70, 240]);
+      playSound('error');
       setPopup({
         verdict: 'error',
         title: 'QR NOT DETECTED',
@@ -386,21 +610,22 @@ function ScanInner() {
 
   useEffect(() => {
     return () => {
-      if (scanner.current) {
-        scanner.current.stop().catch(() => {});
-        scanner.current = null;
+      clearAutoAdvance();
+      if (html5QrRef.current) {
+        html5QrRef.current.stop().catch(() => {});
+        html5QrRef.current = null;
       }
     };
-  }, []);
+  }, [clearAutoAdvance]);
 
   useEffect(() => {
     if (!popup) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !checkingIn) setPopup(null);
+      if (e.key === 'Escape' && !checkingIn) dismissPopup();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [popup, checkingIn]);
+  }, [popup, checkingIn, dismissPopup]);
 
   const verdictStyle = (verdict: VerdictKind) => {
     if (verdict === 'approved' || verdict === 'checked_in_now') return 'verdict-approved';
@@ -425,26 +650,84 @@ function ScanInner() {
       <span className="eyebrow">GATE OPERATIONS · CONTINUOUS MODE</span>
       <h2 className="admin-page-heading">QR ENTRY SCANNER.</h2>
       <p className="subtle">
-        Continuous one-after-one scanning with instant haptic vibration and pop-up verdict
-        cards. The camera stays live until you stop it.
+        Continuous one-after-one scanning with haptic vibration, audio cues, and pop-up
+        verdict cards. Only approved passes can enter once.
       </p>
 
+      {gateStats && (
+        <div
+          className="stats-grid"
+          style={{
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            maxWidth: 660,
+            marginBottom: 16,
+          }}
+        >
+          <div className="stat" style={{ padding: '14px 16px' }}>
+            <label>Entered</label>
+            <strong style={{ fontSize: 26, color: '#7df0be' }}>{gateStats.entered}</strong>
+          </div>
+          <div className="stat" style={{ padding: '14px 16px' }}>
+            <label>Remaining</label>
+            <strong style={{ fontSize: 26, color: '#ffc875' }}>{gateStats.remaining}</strong>
+          </div>
+          <div className="stat" style={{ padding: '14px 16px' }}>
+            <label>Approved passes</label>
+            <strong style={{ fontSize: 26, color: 'var(--orange-primary)' }}>
+              {gateStats.total}
+            </strong>
+          </div>
+        </div>
+      )}
+
       <div className="panel" style={{ maxWidth: 660 }}>
-        <h2>Scan or enter a team pass</h2>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            marginBottom: 14,
+          }}
+        >
+          <h2 style={{ margin: 0 }}>Scan or enter a team pass</h2>
+          <div className="inline-actions" style={{ gap: 6 }}>
+            <button
+              type="button"
+              className={`btn small ${scanMode === 'continuous' ? '' : 'ghost'}`}
+              onClick={() => setScanMode('continuous')}
+            >
+              Continuous
+            </button>
+            <button
+              type="button"
+              className={`btn small ${scanMode === 'single' ? '' : 'ghost'}`}
+              onClick={() => setScanMode('single')}
+            >
+              Single
+            </button>
+          </div>
+        </div>
 
         <div className="inline-actions" style={{ marginBottom: 14 }}>
           <button
             type="button"
             className="btn"
-            onClick={running ? stop : start}
+            disabled={cameraPermission === 'requesting'}
+            onClick={scannerActive ? stopScanner : requestCameraAndStart}
           >
-            {running ? (
+            {scannerActive ? (
               <>
-                <CameraOff size={16} /> Stop continuous camera
+                <CameraOff size={16} /> Stop scanner
+              </>
+            ) : cameraPermission === 'requesting' ? (
+              <>
+                <Loader2 size={16} className="spin" /> Starting camera…
               </>
             ) : (
               <>
-                <Camera size={16} /> Start continuous scanner
+                <Camera size={16} /> Start camera scanner
               </>
             )}
           </button>
@@ -488,7 +771,17 @@ function ScanInner() {
               }}
             />
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Vibrate size={14} /> Haptic vibration feedback
+              <Vibrate size={14} /> Vibration
+            </span>
+          </label>
+          <label className="checkrow" style={{ margin: 0, fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={soundEnabled}
+              onChange={(e) => setSoundEnabled(e.target.checked)}
+            />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Volume2 size={14} /> Sound alert
             </span>
           </label>
           <label className="checkrow" style={{ margin: 0, fontSize: 13 }}>
@@ -497,16 +790,48 @@ function ScanInner() {
               checked={autoCheckin}
               onChange={(e) => setAutoCheckin(e.target.checked)}
             />
-            <span>Auto check-in valid approved QR</span>
+            <span>Auto check-in valid QR</span>
           </label>
-          {running && (
+          {scannerActive && (
             <span className="status-pill APPROVED" style={{ marginLeft: 'auto' }}>
-              LIVE CONTINUOUS SCAN
+              {scanMode === 'continuous' ? 'CONTINUOUS LIVE' : 'SINGLE SCAN LIVE'}
             </span>
           )}
         </div>
 
-        <div id="scanner-reader" className="camera" />
+        {cameraPermission === 'denied' && cameraError && (
+          <div className="notice error" style={{ marginBottom: 14 }}>
+            <strong>Camera access denied:</strong> {cameraError}
+          </div>
+        )}
+
+        {cameraPermission === 'unavailable' && cameraError && (
+          <div className="notice warn" style={{ marginBottom: 14 }}>
+            {cameraError}
+          </div>
+        )}
+
+        {!scannerActive && cameraPermission === 'idle' && (
+          <div className="notice" style={{ marginBottom: 14 }}>
+            Tap <strong>Start camera scanner</strong> and allow camera permission. Point at each
+            team pass QR one after another — verdicts pop up instantly with vibration &amp; sound.
+          </div>
+        )}
+
+        {scannerActive && (
+          <div
+            id="scanner-reader"
+            className="camera"
+            style={{
+              minHeight: 260,
+              background: '#000',
+              borderRadius: 12,
+              marginBottom: 14,
+            }}
+          />
+        )}
+
+        <div id="scanner-file-decoder" style={{ display: 'none' }} />
 
         <form
           onSubmit={(e) => {
@@ -543,10 +868,8 @@ function ScanInner() {
                 type="button"
                 className="btn ghost"
                 onClick={() => {
-                  setCode('');
                   setMessage('');
-                  setPopup(null);
-                  lastScanRef.current = { code: '', at: 0 };
+                  dismissPopup();
                 }}
               >
                 Clear input
@@ -559,9 +882,9 @@ function ScanInner() {
           <div
             className={
               'notice ' +
-              (message.includes('CONFIRMED') || message.includes('APPROVED PASS')
+              (message.includes('CONFIRMED') || message.includes('VALID PASS')
                 ? 'success'
-                : message.includes('REJECTED') || message.includes('unavailable')
+                : message.includes('REJECTED') || message.includes('DUPLICATE')
                   ? 'error'
                   : 'warn')
             }
@@ -573,9 +896,23 @@ function ScanInner() {
 
         {history.length > 0 && (
           <div className="scan-history-list">
-            <span className="eyebrow" style={{ marginTop: 8 }}>
-              RECENT GATE SCANS ({history.length})
-            </span>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: 8,
+              }}
+            >
+              <span className="eyebrow">SCAN LOG ({history.length})</span>
+              <button
+                type="button"
+                className="btn small ghost"
+                onClick={() => setHistory([])}
+              >
+                Clear log
+              </button>
+            </div>
             {history.map((item) => (
               <div className="scan-history-row" key={item.key}>
                 <div style={{ minWidth: 0 }}>
@@ -586,14 +923,14 @@ function ScanInner() {
                   <span className="subtle">{item.time}</span>
                   <span className={`status-pill ${pillClass(item.verdict)}`}>
                     {item.verdict === 'checked_in_now'
-                      ? 'CHECKED IN'
+                      ? 'ENTERED'
                       : item.verdict === 'approved'
-                        ? 'APPROVED'
+                        ? 'VALID'
                         : item.verdict === 'already_in'
-                          ? 'DUPLICATE'
+                          ? 'DUPE'
                           : item.verdict === 'pending'
                             ? 'PENDING'
-                            : 'DENIED'}
+                            : 'INVALID'}
                   </span>
                 </div>
               </div>
@@ -608,7 +945,7 @@ function ScanInner() {
           role="dialog"
           aria-modal="true"
           onClick={() => {
-            if (!checkingIn) setPopup(null);
+            if (!checkingIn) dismissPopup();
           }}
         >
           <div
@@ -660,35 +997,40 @@ function ScanInner() {
             )}
 
             <div className="inline-actions">
-              {popup.verdict === 'approved' && popup.result && !popup.result.checkedInAt && (
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ flex: '1 1 200px' }}
-                  disabled={checkingIn}
-                  onClick={() => performCheckin(popup.result!)}
-                >
-                  {checkingIn ? (
-                    <>
-                      <Loader2 size={16} className="spin" /> Confirming entry…
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 size={16} /> Confirm team entry ✓
-                    </>
-                  )}
-                </button>
-              )}
+              {popup.verdict === 'approved' &&
+                popup.result &&
+                !popup.result.checkedInAt && (
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ flex: '1 1 200px' }}
+                    disabled={checkingIn}
+                    onClick={() => performCheckin(popup.result!)}
+                  >
+                    {checkingIn ? (
+                      <>
+                        <Loader2 size={16} className="spin" /> Marking…
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 size={16} /> Confirm Entry ✓
+                      </>
+                    )}
+                  </button>
+                )}
               <button
                 type="button"
-                className={
-                  popup.verdict === 'approved' ? 'btn ghost' : 'btn alt'
-                }
+                className={popup.verdict === 'approved' ? 'btn ghost' : 'btn alt'}
                 style={{ flex: popup.verdict === 'approved' ? undefined : '1 1 180px' }}
                 disabled={checkingIn}
-                onClick={() => setPopup(null)}
+                onClick={dismissPopup}
               >
-                <X size={15} /> {running ? 'Scan next team' : 'Close'}
+                <X size={15} />{' '}
+                {popup.verdict === 'checked_in_now'
+                  ? 'Next Scan →'
+                  : scannerActive
+                    ? 'Scan next team'
+                    : 'Close'}
               </button>
             </div>
           </div>
